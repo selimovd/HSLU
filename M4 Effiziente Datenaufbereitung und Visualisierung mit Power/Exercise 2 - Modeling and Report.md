@@ -80,7 +80,7 @@ All arrows point **into** Sales. Single direction. No bidirectional filters.
 
 ---
 
-## Task 2 — Write a Measure (3 min)
+## Task 2 — Write a Measure
 
 In the **Report view** or **Model view**:
 
@@ -88,14 +88,14 @@ In the **Report view** or **Model view**:
 2. Enter:
 
 ```dax
-Total Sales = SUMX(Sales, Sales[Net Price] * Sales[Quantity])
+Sales = SUMX(Sales, Sales[Net Price] * Sales[Quantity])
 ```
 
 3. Format the measure: select it → *Measure tools* ribbon → *Format: Currency* → *0 decimals*
 
-> **Why `SUMX` and not `SUM`?** There's no pre-calculated revenue column. We compute it row by row in the fact table. This is the most common pattern in real-world models — fact tables rarely store the values you actually need.
+> **Why `SUMX` and not `SUM`?** There's no pre-calculated revenue column. We compute it row by row in the fact table. This is the most common pattern in real-world models. It's usually better to calculate these values on the .
 
-> **Best practice:** Create a dedicated **"_Measures"** table (Home → Enter Data → empty table named `_Measures`), move all measures there. Keeps the field list clean. *Optional for this exercise — show only if time allows.*
+> **Best practice:** Create a dedicated **"Measures"** table (Home → Enter Data → empty table named `_Measures`), move all measures there and delete the column. Keeps the field list clean. *Optional for this exercise — show only if time allows.*
 
 ---
 
@@ -105,56 +105,12 @@ Build a report page that matches the layout below.
 
 ### Target layout
 
-> 📷 **[SCREENSHOT PLACEHOLDER — INSERT REPORT MOCKUP HERE]**
+![Report mockup](Screenshot/Report.png)
 
-### Required elements
-
-*(Trainer: adjust this list to match the screenshot you'll insert.)*
-
-1. **KPI Cards (top row):**
-   - Total Sales
-   - Total Quantity (`SUM(Sales[Quantity])`)
-   - Distinct Customers (`DISTINCTCOUNT(Sales[CustomerKey])`)
-
-2. **Bar chart:** Total Sales by `Product[Brand]`
-   - Sort descending by Total Sales
-   - Top 10 only (use the visual filter pane)
-
-3. **Line chart:** Total Sales over time
-   - Axis: `Date[Calendar Year Month]` (or `Date[Date]` for finer granularity)
-   - Y-axis: Total Sales
-
-4. **Map or column chart:** Total Sales by `Customer[Country]`
-
-5. **Slicers (top or side):**
-   - `Date[Calendar Year]`
-   - `Product[Brand]`
 
 ### Build tips
 
-- **Cards:** Insert *Card* visual → drag measure into "Fields"
-- **Bar chart:** Insert *Stacked bar chart* → Y-axis = `Brand`, X-axis = `Total Sales`
-- **Top 10 filter:** Select the visual → Filters pane → on the `Brand` filter, set type *Top N*, value 10, by *Total Sales*
-- **Slicer:** Insert *Slicer* visual → drag the field in. For Calendar Year, switch slicer style to *Dropdown* (icon at top-right of the slicer)
-- **Format once, copy:** Format one card with the colors/font you want, then Ctrl+C / Ctrl+V to duplicate. Use *Format painter* (paintbrush icon) to copy formatting between visuals.
-
+- **Top 10 filter:** Select the visual → Filters pane → on the `Product` filter, set type *Top N*, value 10, by *Sales*
+- **Slicer:** The two *Slicer* visuals on the left side are the same visual. In the settings of this visual you can change the way they look
 ---
-
-## Bonus Task
-
-1. **Add a YoY measure** and place it next to Total Sales:
-
-```dax
-Total Sales PY =
-CALCULATE([Total Sales], SAMEPERIODLASTYEAR(Date[Date]))
-
-Total Sales YoY % =
-DIVIDE([Total Sales] - [Total Sales PY], [Total Sales PY])
-```
-
-   Format `Total Sales YoY %` as percentage.
-
-2. **Open the Performance Analyzer:** *View ribbon → Performance Analyzer → Start Recording → Refresh Visuals.* Look at how long each visual takes. Which is the slowest?
-
-3. **Add a drillthrough page** for `Product[Brand]`: create a new page, set up Drillthrough on `Brand`, add detail visuals. Right-click any brand on the main page → *Drill through*.
 
