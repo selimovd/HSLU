@@ -61,14 +61,11 @@ https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufb
 > 5. **Choose columns:** Use *Home → Choose Columns* and keep only the columns you actually need. Remove `Address Line 1`, `Address Line 2`, `Phone` at minimum.
 > 6. Set `Birth Date` to data type *Date*
 
-**⚠️ Watch out:** `Birth Date` is in the format `22.07.2013` (DD.MM.YYYY). When you change the type to *Date*, it will likely fail because the default locale is *English (United States)*.
-→ Use **Right-click on column → Change Type → Using Locale → German (Germany)**.
 
-> **Lesson 1 — Locale:** The default locale comes from your operating system, not from the file. In production, this is the #1 cause of broken scheduled refreshes when the gateway server uses a different language than the developer's laptop.
 
-> **Lesson 2 — Column from Examples:** This feature uses pattern detection (Microsoft's "Program Synthesis using Examples" / PROSE). Great for prototyping, but the generated M code can be verbose and brittle. Always check the Advanced Editor afterwards and refactor if needed. Also note: it auto-handles type conversion (e.g. wrapping numeric columns in `Text.From`) — useful, but worth understanding what it generates.
+> **Tipp — Column from Examples:** This feature uses pattern detection. Always check the Advanced Editor afterwards and refactor if needed. Also note: it auto-handles type conversion (e.g. wrapping numeric columns in `Text.From`) — useful, but worth understanding what it generates.
 
-> **Lesson 3 — Step order matters:** Right after `Csv.Document` + `Promoted Headers`, every column is **text**. Type changes happen later in the query. So in step 3 (`Customer` column), `CustomerKey` is still text — that's why string concatenation works without explicit conversion.
+> **Tipp — Step order matters:** Right after `Csv.Document` + `Promoted Headers`, every column is **text**. Type changes happen later in the query. So in step 3 (`Customer` column), `CustomerKey` is still text — that's why string concatenation works without explicit conversion.
 
 ---
 
@@ -80,7 +77,7 @@ https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufb
 > 2. Set `Available Date` to data type *Date*
 > 3. Filter the table to `Status = "On"`
 
-> **Lesson:** Filter as **early as possible** = Query Folding stays intact = less data loaded into the model.
+> **Tipp:** Filter as **early as possible** = Query Folding stays intact = less data loaded into the model.
 
 ---
 
