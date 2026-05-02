@@ -9,7 +9,7 @@
 
 - Use the **Web Connector** to load data directly from a URL
 - Set data types correctly (and understand the **Locale trap**)
-- Replace values, combine columns, create conditional columns
+- Replace values, create columns with **Column from Examples**, build conditional columns
 - Hide / remove columns to keep the model clean
 - Understand: every action = one step in **Applied Steps** (= M code)
 
@@ -20,10 +20,10 @@
 All four CSV files are hosted on GitHub. Use the **following** URLs to load the CSV files:
 
 ```
-https://raw.githubusercontent.com/selimovd/HSLU/main/Sales.csv
-https://raw.githubusercontent.com/selimovd/HSLU/main/Customer.csv
-https://raw.githubusercontent.com/selimovd/HSLU/main/Product.csv
-https://raw.githubusercontent.com/selimovd/HSLU/main/Date.csv
+https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufbereitung%20und%20Visualisierung%20mit%20Power/Source%20Files/Sales.csv
+https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufbereitung%20und%20Visualisierung%20mit%20Power/Source%20Files/Customer.csv
+https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufbereitung%20und%20Visualisierung%20mit%20Power/Source%20Files/Product.csv
+https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufbereitung%20und%20Visualisierung%20mit%20Power/Source%20Files/Date.csv
 ```
 
 **Power BI Desktop:** *Get Data → Web → paste URL*
@@ -47,18 +47,28 @@ https://raw.githubusercontent.com/selimovd/HSLU/main/Date.csv
 > Load `Customer.csv` and apply the following transformations:
 >
 > 1. **Replace values** in column `Marital Status`: `M` → `Married`, `S` → `Single`
-> 2. **Combine columns:** create a new column `Full Name` = `Title` + space + `Name`
-> 3. **Conditional column** `Income Category` based on `Yearly Income`:
+> 2. **Replace empty values** in column `Name`: empty cells → `No Name`
+>    *(In the Replace Values dialog, leave "Value to find" empty and check "Match entire cell contents".)*
+> 3. **Create a `Customer` column with "Column from Examples":**
+>    Format: `<CustomerKey> - <Name>`, e.g. `11000 - Jon Yang`
+>    - *Add Column ribbon → Column from Examples → From Selection*
+>    - Select both `CustomerKey` and `Name` columns first (Ctrl+click)
+>    - In the new column, type the expected result for the first 1–2 rows; Power Query will figure out the pattern
+> 4. **Conditional column** `Income Category` based on `Yearly Income`:
 >    - `< 30000` → `Low`
 >    - `30000 – 70000` → `Medium`
 >    - `> 70000` → `High`
-> 4. **Remove columns:** `Address Line 1`, `Address Line 2`, `Phone`
-> 5. Set `Birth Date` to data type *Date*
+> 5. **Choose columns:** Use *Home → Choose Columns* and keep only the columns you actually need. Remove `Address Line 1`, `Address Line 2`, `Phone` at minimum.
+> 6. Set `Birth Date` to data type *Date*
 
 **⚠️ Watch out:** `Birth Date` is in the format `22.07.2013` (DD.MM.YYYY). When you change the type to *Date*, it will likely fail because the default locale is *English (United States)*.
 → Use **Right-click on column → Change Type → Using Locale → German (Germany)**.
 
-> **Lesson:** The default locale comes from your operating system, not from the file. In production, this is the #1 cause of broken scheduled refreshes when the gateway server uses a different language than the developer's laptop.
+> **Lesson 1 — Locale:** The default locale comes from your operating system, not from the file. In production, this is the #1 cause of broken scheduled refreshes when the gateway server uses a different language than the developer's laptop.
+
+> **Lesson 2 — Column from Examples:** This feature uses pattern detection (Microsoft's "Program Synthesis using Examples" / PROSE). Great for prototyping, but the generated M code can be verbose and brittle. Always check the Advanced Editor afterwards and refactor if needed. Also note: it auto-handles type conversion (e.g. wrapping numeric columns in `Text.From`) — useful, but worth understanding what it generates.
+
+> **Lesson 3 — Step order matters:** Right after `Csv.Document` + `Promoted Headers`, every column is **text**. Type changes happen later in the query. So in step 3 (`Customer` column), `CustomerKey` is still text — that's why string concatenation works without explicit conversion.
 
 ---
 
@@ -93,14 +103,14 @@ https://raw.githubusercontent.com/selimovd/HSLU/main/Date.csv
 
 # Solutions (M code)
 
-These are the M scripts that the **Advanced Editor** should produce after the clicks. Replace `<URL>` with the actual GitHub raw URL.
+These are the M scripts that the **Advanced Editor** should produce after the clicks.
 
 ## Solution 1 — Sales
 
 ```m
 let
     Source = Csv.Document(
-        Web.Contents("https://raw.githubusercontent.com/<user>/<repo>/main/Sales.csv"),
+        Web.Contents("https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufbereitung%20und%20Visualisierung%20mit%20Power/Source%20Files/Sales.csv"),
         [Delimiter=",", Columns=19, Encoding=65001, QuoteStyle=QuoteStyle.Csv]
     ),
     PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
@@ -129,7 +139,7 @@ in
 ```m
 let
     Source = Csv.Document(
-        Web.Contents("https://raw.githubusercontent.com/<user>/<repo>/main/Customer.csv"),
+        Web.Contents("https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufbereitung%20und%20Visualisierung%20mit%20Power/Source%20Files/Customer.csv"),
         [Delimiter=",", Columns=25, Encoding=65001, QuoteStyle=QuoteStyle.Csv]
     ),
     PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
@@ -137,41 +147,23 @@ let
     // 1. Replace values in Marital Status
     ReplacedM = Table.ReplaceValue(PromotedHeaders, "M", "Married", Replacer.ReplaceText, {"Marital Status"}),
     ReplacedS = Table.ReplaceValue(ReplacedM, "S", "Single", Replacer.ReplaceText, {"Marital Status"}),
-
-    // 2. Combine Title + Name into Full Name
-    AddedFullName = Table.AddColumn(ReplacedS, "Full Name",
-        each Text.Combine({[Title], [Name]}, " "), type text),
-
+    #"Replaced empty with ""No Name""" = Table.ReplaceValue(ReplacedS,"","No Name",Replacer.ReplaceValue,{"Name"}),
+    #"Added Customer" = Table.AddColumn(#"Replaced empty with ""No Name""", "Customer", each Text.Combine({[CustomerKey], " - ", [Name]}), type text),
+    ChangedType = Table.TransformColumnTypes(#"Added Customer", {
+        {"CustomerKey", Int64.Type},
+        {"Yearly Income", Int64.Type},
+        {"Date First Purchase", type date}
+    }, "de-DE"),
     // 3. Conditional column Income Category
-    AddedIncomeCategory = Table.AddColumn(AddedFullName, "Income Category",
+    AddedIncomeCategory = Table.AddColumn(ChangedType, "Income Category",
         each if [Yearly Income] < 30000 then "Low"
              else if [Yearly Income] <= 70000 then "Medium"
              else "High", type text),
-
-    // 4. Remove unwanted columns
-    RemovedColumns = Table.RemoveColumns(AddedIncomeCategory,
-        {"Address Line 1", "Address Line 2", "Phone"}),
-
-    // 5. Type changes — note the locale "de-DE" for Birth Date
-    ChangedTypeWithLocale = Table.TransformColumnTypes(RemovedColumns,
-        {{"Birth Date", type date}}, "de-DE"),
-
-    ChangedType = Table.TransformColumnTypes(ChangedTypeWithLocale, {
-        {"CustomerKey", Int64.Type},
-        {"Yearly Income", type number},
-        {"Date First Purchase", type date}
-    }, "de-DE")
+    #"Removed unnecessary Columns" = Table.SelectColumns(AddedIncomeCategory,{"CustomerKey", "GeographyKey", "Customer Code", "Title", "Name", "Birth Date", "Marital Status", "Gender", "Yearly Income", "Total Children", "Children At Home", "Education", "Occupation", "House Ownership", "Cars Owned", "Continent", "City", "State", "Country", "Date First Purchase", "Customer Type", "Company Name", "Customer", "Income Category"})
 in
-    ChangedType
+    #"Removed unnecessary Columns"
 ```
 
-**Key line — the locale fix:**
-
-```m
-Table.TransformColumnTypes(RemovedColumns, {{"Birth Date", type date}}, "de-DE")
-```
-
-The third argument `"de-DE"` is what the UI calls *"Using Locale"*. Without it, `22.07.2013` fails because Power Query expects `MM/DD/YYYY`.
 
 ---
 
@@ -180,7 +172,7 @@ The third argument `"de-DE"` is what the UI calls *"Using Locale"*. Without it, 
 ```m
 let
     Source = Csv.Document(
-        Web.Contents("https://raw.githubusercontent.com/<user>/<repo>/main/Product.csv"),
+        Web.Contents("https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufbereitung%20und%20Visualisierung%20mit%20Power/Source%20Files/Product.csv"),
         [Delimiter=",", Columns=19, Encoding=65001, QuoteStyle=QuoteStyle.Csv]
     ),
     PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
@@ -203,13 +195,14 @@ in
     FilteredOn
 ```
 
+---
 
 ## Solution 4 — Date
 
 ```m
 let
     Source = Csv.Document(
-        Web.Contents("https://raw.githubusercontent.com/<user>/<repo>/main/Date.csv"),
+        Web.Contents("https://github.com/selimovd/HSLU/raw/refs/heads/main/M4%20Effiziente%20Datenaufbereitung%20und%20Visualisierung%20mit%20Power/Source%20Files/Date.csv"),
         [Delimiter=",", Columns=26, Encoding=65001, QuoteStyle=QuoteStyle.Csv]
     ),
     PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
@@ -221,4 +214,3 @@ let
 in
     ChangedType
 ```
-
